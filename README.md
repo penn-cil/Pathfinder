@@ -103,6 +103,12 @@ The modified code is under MIT license. The license of the original VTR code can
 ## Publication
 If you use this enhanced PathFinder in your research, please cite [our FPGA'22 paper][2]:
 ```
-  bibtex entry
+  @inproceedings{zha2022revisiting,
+     title={Revisiting PathFinder Routing Algorithm},
+     author={Zha, Yue and Li, Jing},
+     booktitle={Proceedings of the 2022 ACM/SIGDA International Symposium on Field-Programmable Gate Arrays},
+     pages={51--60},
+     year={2022}
+  }
 ```
 [2]: https://doi.org/10.1145/3490422.350235
