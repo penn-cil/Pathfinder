@@ -77,6 +77,9 @@ class t_rr_node {
         , id_(id) {}
 
   public: //Accessors
+    //t_rr_type type() const; // ESR API This function has been replaced by RRGraphView::node_type()
+    const char* type_string() const; /* Retrieve type as a string */
+
     edge_idx_range edges() const;
     edge_idx_range configurable_edges() const;
     edge_idx_range non_configurable_edges() const;
@@ -90,15 +93,42 @@ class t_rr_node {
 
     bool edge_is_configurable(t_edge_size iedge) const;
 
+    short xlow() const;
+    short ylow() const;
+    short xhigh() const;
+    short yhigh() const;
     signed short length() const;
 
-    RRIndexedDataId cost_index() const;
+    short ptc_num() const;
+    short pin_num() const;   //Same as ptc_num() but checks that type() is consistent
+    short track_num() const; //Same as ptc_num() but checks that type() is consistent
+    short class_num() const; //Same as ptc_num() but checks that type() is consistent
+
+    short cost_index() const;
     short rc_index() const;
+
+    bool is_node_on_specific_side(e_side side) const;
 
     bool validate() const;
 
   public: //Mutators
+    void set_type(t_rr_type new_type);
+
+    void set_coordinates(short x1, short y1, short x2, short y2);
+
+    void set_capacity(short);
+
+    void set_ptc_num(short);
+    void set_pin_num(short);   //Same as set_ptc_num() by checks type() is consistent
+    void set_track_num(short); //Same as set_ptc_num() by checks type() is consistent
+    void set_class_num(short); //Same as set_ptc_num() by checks type() is consistent
+
+    void set_cost_index(size_t);
+    void set_rc_index(short);
+
+    void set_direction(Direction);
     void set_side(e_side);
+    void add_side(e_side);
 
     void next_node() {
         id_ = RRNodeId((size_t)(id_) + 1);

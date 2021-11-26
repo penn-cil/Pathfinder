@@ -1,5 +1,4 @@
-#include "catch2/catch_test_macros.hpp"
-#include "catch2/matchers/catch_matchers_all.hpp"
+#include "catch.hpp"
 
 #include "vpr_api.h"
 #include "vtr_util.h"
@@ -25,9 +24,9 @@ namespace {
 
 using Catch::Matchers::Equals;
 using Catch::Matchers::StartsWith;
-using Catch::Matchers::ContainsSubstring;
+using Catch::Matchers::Contains;
 
-class RegexMatcher : public Catch::Matchers::MatcherBase<std::string> {
+class RegexMatcher : public Catch::MatcherBase<std::string> {
 
     std::string m_RegexStr;
     std::regex  m_Regex;
@@ -187,13 +186,12 @@ which block pins are used from the "FASM perspective".
 */
 static std::string get_pin_feature (size_t inode) {
     auto& device_ctx = g_vpr_ctx.device();
-    const auto& rr_graph = device_ctx.rr_graph;
 
     // Get tile physical tile and the pin number
-    int ilow = rr_graph.node_xlow(RRNodeId(inode));
-    int jlow = rr_graph.node_ylow(RRNodeId(inode));
+    int ilow = device_ctx.rr_nodes[inode].xlow();
+    int jlow = device_ctx.rr_nodes[inode].ylow();
     auto physical_tile = device_ctx.grid[ilow][jlow].type;
-    int pin_num = rr_graph.node_pin_num(RRNodeId(inode));
+    int pin_num = device_ctx.rr_nodes[inode].ptc_num();
 
     // Get the sub tile (type, not instance) and index of its pin that matches
     // the node index.
@@ -457,14 +455,14 @@ TEST_CASE("fasm_integration_test", "[fasm]") {
 
             // Check correct substitution of "" and "_SING"
             if (loc_y == 1) {
-                CHECK_THAT(line,  ContainsSubstring("_SING"));
+                CHECK_THAT(line,  Contains("_SING"));
             }
             else {
-                CHECK_THAT(line, !ContainsSubstring("_SING"));
+                CHECK_THAT(line, !Contains("_SING"));
             }
 
             // Check that all tags were substituted
-            CHECK_THAT(line, !ContainsSubstring("{") && !ContainsSubstring("}"));
+            CHECK_THAT(line, !Contains("{") && !Contains("}"));
 
             // Check LUT
             auto pos = line.find("LUT[");

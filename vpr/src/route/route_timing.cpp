@@ -45,13 +45,13 @@
 #define CONGESTED_SLOPE_VAL -0.04
 
 
-/////////////////////////////////////////////////
-// Change this macro to change the routing order
+/////////////////////////////////////
+// Define the routing order
 // 0: Sorted (default)
-// 1: Not Sorted
+// 1: Not sorted
 // 2: Reversed
-// 3: Random
-/////////////////////////////////////////////////
+// 3: Random order
+////////////////////////////////////
 #define ROUTING_ORDER 0
 
 enum class RouterCongestionMode {
@@ -276,13 +276,13 @@ bool try_timing_driven_route_tmpl(const t_router_opts& router_opts,
 
     //sort so net with most sinks is routed first.
     auto sorted_nets = std::vector<ClusterNetId>(cluster_ctx.clb_nlist.nets().begin(), cluster_ctx.clb_nlist.nets().end());
-
+    
     if (ROUTING_ORDER == 0) {
         // Sorted
 	std::sort(sorted_nets.begin(), sorted_nets.end(), more_sinks_than());
     }
     else if (ROUTING_ORDER == 1) {
-	// Not sorted
+        // Not Sorted
 	// Do nothing
     }
     else if (ROUTING_ORDER == 2) {
@@ -291,15 +291,15 @@ bool try_timing_driven_route_tmpl(const t_router_opts& router_opts,
 	std::reverse(sorted_nets.begin(), sorted_nets.end());
     }
     else {
-	// Random
+        // Random
 	srand(time(NULL));
-
+	
 	for (std::size_t i = 0; i < sorted_nets.size(); i ++) {
-	    // Randomly swap two nets
-	    std::size_t randIndex0 = rand() % sorted_nets.size();
+	    // Swap two randomly selected nets
+            std::size_t randIndex0 = rand() % sorted_nets.size();
 	    std::size_t randIndex1 = rand() % (sorted_nets.size() - 1);
 
-            if (randIndex1 >= randIndex0) randIndex1 ++;
+	    if (randIndex1 >= randIndex0) randIndex1 ++;
 
 	    auto swap = sorted_nets[randIndex0];
 	    sorted_nets[randIndex0] = sorted_nets[randIndex1];
@@ -644,17 +644,17 @@ bool try_timing_driven_route_tmpl(const t_router_opts& router_opts,
             break;
         }
 
-	// The routing predication is not accurate for our enhanced PathFinder algorithm
+        // The routing prediction is not accurate for our enhanced PathFinder algorithm
 	// Thus, we comment out this part of code
-        //Estimate at what iteration we will converge to a legal routing
+	//Estimate at what iteration we will converge to a legal routing
 //        if (overuse_info.overused_nodes > ROUTING_PREDICTOR_MIN_ABSOLUTE_OVERUSE_THRESHOLD) {
-            //Only consider aborting if we have a significant number of overused resources
-
+//            //Only consider aborting if we have a significant number of overused resources
+//
 //            if (!std::isnan(est_success_iteration) && est_success_iteration > abort_iteration_threshold && router_opts.routing_budgets_algorithm != YOYO) {
 //                VTR_LOG("Routing aborted, the predicted iteration for a successful route (%.1f) is too high.\n", est_success_iteration);
-// #ifndef NO_GRAPHICS
+//#ifndef NO_GRAPHICS
 //                update_router_info_and_check_bp(BP_ROUTE_ITER, -1);
-// #endif
+//#endif
 //                break; //Abort
 //            }
 //        }
@@ -1591,10 +1591,10 @@ void update_rr_base_costs(int fanout) {
     factor = sqrt(fanout);
 
     for (index = CHANX_COST_INDEX_START; index < device_ctx.rr_indexed_data.size(); index++) {
-        if (device_ctx.rr_indexed_data[RRIndexedDataId(index)].T_quadratic > 0.) { /* pass transistor */
-            device_ctx.rr_indexed_data[RRIndexedDataId(index)].base_cost = device_ctx.rr_indexed_data[RRIndexedDataId(index)].saved_base_cost * factor;
+        if (device_ctx.rr_indexed_data[index].T_quadratic > 0.) { /* pass transistor */
+            device_ctx.rr_indexed_data[index].base_cost = device_ctx.rr_indexed_data[index].saved_base_cost * factor;
         } else {
-            device_ctx.rr_indexed_data[RRIndexedDataId(index)].base_cost = device_ctx.rr_indexed_data[RRIndexedDataId(index)].saved_base_cost;
+            device_ctx.rr_indexed_data[index].base_cost = device_ctx.rr_indexed_data[index].saved_base_cost;
         }
     }
 }
@@ -1712,7 +1712,10 @@ static size_t calculate_wirelength_available() {
     for (size_t i = 0; i < device_ctx.rr_nodes.size(); ++i) {
         const t_rr_type channel_type = rr_graph.node_type(RRNodeId(i));
         if (channel_type == CHANX || channel_type == CHANY) {
-            available_wirelength += rr_graph.node_capacity(RRNodeId(i)) * rr_graph.node_length(RRNodeId(i));
+            size_t length_x = device_ctx.rr_nodes[i].xhigh() - device_ctx.rr_nodes[i].xlow();
+            size_t length_y = device_ctx.rr_nodes[i].yhigh() - device_ctx.rr_nodes[i].ylow();
+
+            available_wirelength += rr_graph.node_capacity(RRNodeId(i)) * (length_x + length_y + 1);
         }
     }
     return available_wirelength;
@@ -1975,7 +1978,6 @@ static size_t dynamic_update_bounding_boxes(const std::vector<ClusterNetId>& upd
 //Returns the bounding box of a net's used routing resources
 static t_bb calc_current_bb(const t_trace* head) {
     auto& device_ctx = g_vpr_ctx.device();
-    const auto& rr_graph = device_ctx.rr_graph;
     auto& grid = device_ctx.grid;
 
     t_bb bb;
@@ -1990,10 +1992,10 @@ static t_bb calc_current_bb(const t_trace* head) {
         //'within' of the BB. Only those which are *strictly* out side the
         //box are excluded, hence we use the nodes xhigh/yhigh for xmin/xmax,
         //and xlow/ylow for xmax/ymax calculations
-        bb.xmin = std::min<int>(bb.xmin, rr_graph.node_xhigh(node.id()));
-        bb.ymin = std::min<int>(bb.ymin, rr_graph.node_yhigh(node.id()));
-        bb.xmax = std::max<int>(bb.xmax, rr_graph.node_xlow(node.id()));
-        bb.ymax = std::max<int>(bb.ymax, rr_graph.node_ylow(node.id()));
+        bb.xmin = std::min<int>(bb.xmin, node.xhigh());
+        bb.ymin = std::min<int>(bb.ymin, node.yhigh());
+        bb.xmax = std::max<int>(bb.xmax, node.xlow());
+        bb.ymax = std::max<int>(bb.ymax, node.ylow());
     }
 
     VTR_ASSERT(bb.xmin <= bb.xmax);

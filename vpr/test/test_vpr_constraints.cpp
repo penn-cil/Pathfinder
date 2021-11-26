@@ -1,6 +1,5 @@
 #include "../src/base/partition_region.h"
-
-#include "catch2/catch_test_macros.hpp"
+#include "catch.hpp"
 
 #include "vpr_api.h"
 #include "globals.h"

@@ -72,9 +72,9 @@ def run_relax_w(
     vpr_relaxed_w_log = ".".join([logfile_base, "crit_path", "out"])
     max_router_iterations = None
 
-    # Comment out this part of code, so we can pass 
+    # Comment out this part of code, so we can pass
     # the max_router_iterations into vpr
-    # if "max_router_iterations" in vpr_args:
+    #if "max_router_iterations" in vpr_args:
     #    max_router_iterations = vpr_args["max_router_iterations"]
     #    del vpr_args["max_router_iterations"]
 

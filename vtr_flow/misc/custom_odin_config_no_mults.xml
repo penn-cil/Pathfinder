@@ -6,13 +6,10 @@
 <!-- required-->
 <config>
 	<!-- required-->
-	<inputs>
-		<!-- These are the input flags for the project, required -->
-		<!-- possible types: verilog, verilog_header and blif -->
-		<input_type>TTT</input_type>
+	<verilog_files>
 		<!-- Way of specifying multiple files in a project, required -->
-		<input_path_and_name>XXX</input_path_and_name>
-	</inputs>
+		<verilog_file>XXX</verilog_file>
+	</verilog_files>
 	<!-- required-->
 	<output>
 		<!-- These are the output flags for the project, required -->

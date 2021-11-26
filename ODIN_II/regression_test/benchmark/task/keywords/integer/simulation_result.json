@@ -1,7 +1,7 @@
 {
     "integer/integer_outside/no_arch": {
         "test_name": "integer/integer_outside/no_arch",
-        "generated_blif": "integer_outside_generated.blif",
+        "blif": "integer_outside.blif",
         "exit": 134,
         "errors": [
             "[OUTPUT_BLIF] Vector files differ."
@@ -17,7 +17,7 @@
     },
     "integer/integer_port/no_arch": {
         "test_name": "integer/integer_port/no_arch",
-        "generated_blif": "integer_port_generated.blif",
+        "blif": "integer_port.blif",
         "exit": 134,
         "errors": [
             "[OUTPUT_BLIF] Vector files differ."
@@ -33,7 +33,7 @@
     "DEFAULT": {
         "test_name": "n/a",
         "architecture": "n/a",
-        "generated_blif": "n/a",
+        "blif": "n/a",
         "exit": 0,
         "leaks": 0,
         "errors": [],

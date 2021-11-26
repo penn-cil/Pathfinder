@@ -191,9 +191,9 @@ void get_serial_num() {
         while (tptr != nullptr) {
             inode = tptr->index;
             serial_num += (size_t(net_id) + 1)
-                          * (rr_graph.node_xlow(RRNodeId(inode)) * (device_ctx.grid.width()) - rr_graph.node_yhigh(RRNodeId(inode)));
+                          * (device_ctx.rr_nodes[inode].xlow() * (device_ctx.grid.width()) - device_ctx.rr_nodes[inode].yhigh());
 
-            serial_num -= rr_graph.node_ptc_num(RRNodeId(inode)) * (size_t(net_id) + 1) * 10;
+            serial_num -= device_ctx.rr_nodes[inode].ptc_num() * (size_t(net_id) + 1) * 10;
 
             serial_num -= rr_graph.node_type(RRNodeId(inode)) * (size_t(net_id) + 1) * 100;
             serial_num %= 2000000000; /* Prevent overflow */
@@ -1143,29 +1143,31 @@ t_bb load_net_route_bb(ClusterNetId net_id, int bb_factor) {
     int max_dim = std::max<int>(device_ctx.grid.width() - 1, device_ctx.grid.height() - 1);
     bb_factor = std::min(bb_factor, max_dim);
 
-    RRNodeId driver_rr = RRNodeId(route_ctx.net_rr_terminals[net_id][0]);
-    VTR_ASSERT(rr_graph.node_type(driver_rr) == SOURCE);
+    int driver_rr = route_ctx.net_rr_terminals[net_id][0];
+    const t_rr_node& source_node = device_ctx.rr_nodes[driver_rr];
+    VTR_ASSERT(rr_graph.node_type(RRNodeId(driver_rr)) == SOURCE);
 
-    VTR_ASSERT(rr_graph.node_xlow(driver_rr) <= rr_graph.node_xhigh(driver_rr));
-    VTR_ASSERT(rr_graph.node_ylow(driver_rr) <= rr_graph.node_yhigh(driver_rr));
+    VTR_ASSERT(source_node.xlow() <= source_node.xhigh());
+    VTR_ASSERT(source_node.ylow() <= source_node.yhigh());
 
-    int xmin = rr_graph.node_xlow(driver_rr);
-    int ymin = rr_graph.node_ylow(driver_rr);
-    int xmax = rr_graph.node_xhigh(driver_rr);
-    int ymax = rr_graph.node_yhigh(driver_rr);
+    int xmin = source_node.xlow();
+    int ymin = source_node.ylow();
+    int xmax = source_node.xhigh();
+    int ymax = source_node.yhigh();
 
     auto net_sinks = cluster_ctx.clb_nlist.net_sinks(net_id);
     for (size_t ipin = 1; ipin < net_sinks.size() + 1; ++ipin) { //Start at 1 since looping through sinks
-        RRNodeId sink_rr = RRNodeId(route_ctx.net_rr_terminals[net_id][ipin]);
-        VTR_ASSERT(rr_graph.node_type(sink_rr) == SINK);
+        int sink_rr = route_ctx.net_rr_terminals[net_id][ipin];
+        const t_rr_node& sink_node = device_ctx.rr_nodes[sink_rr];
+        VTR_ASSERT(rr_graph.node_type(RRNodeId(sink_rr)) == SINK);
 
-        VTR_ASSERT(rr_graph.node_xlow(sink_rr) <= rr_graph.node_xhigh(sink_rr));
-        VTR_ASSERT(rr_graph.node_ylow(sink_rr) <= rr_graph.node_yhigh(sink_rr));
+        VTR_ASSERT(sink_node.xlow() <= sink_node.xhigh());
+        VTR_ASSERT(sink_node.ylow() <= sink_node.yhigh());
 
-        xmin = std::min<int>(xmin, rr_graph.node_xlow(sink_rr));
-        xmax = std::max<int>(xmax, rr_graph.node_xhigh(sink_rr));
-        ymin = std::min<int>(ymin, rr_graph.node_ylow(sink_rr));
-        ymax = std::max<int>(ymax, rr_graph.node_yhigh(sink_rr));
+        xmin = std::min<int>(xmin, sink_node.xlow());
+        xmax = std::max<int>(xmax, sink_node.xhigh());
+        ymin = std::min<int>(ymin, sink_node.ylow());
+        ymax = std::max<int>(ymax, sink_node.yhigh());
     }
 
     /* Want the channels on all 4 sides to be usuable, even if bb_factor = 0. */
@@ -1235,18 +1237,17 @@ void print_route(FILE* fp, const vtr::vector<ClusterNetId, t_traceback>& traceba
 
                 while (tptr != nullptr) {
                     int inode = tptr->index;
-                    auto rr_node = RRNodeId(inode);
-                    t_rr_type rr_type = rr_graph.node_type(rr_node);
-                    int ilow = rr_graph.node_xlow(rr_node);
-                    int jlow = rr_graph.node_ylow(rr_node);
+                    t_rr_type rr_type = rr_graph.node_type(RRNodeId(inode));
+                    int ilow = device_ctx.rr_nodes[inode].xlow();
+                    int jlow = device_ctx.rr_nodes[inode].ylow();
 
                     fprintf(fp, "Node:\t%d\t%6s (%d,%d) ", inode,
-                            rr_graph.node_type_string(rr_node), ilow, jlow);
+                            device_ctx.rr_nodes[inode].type_string(), ilow, jlow);
 
-                    if ((ilow != rr_graph.node_xhigh(rr_node))
-                        || (jlow != rr_graph.node_yhigh(rr_node)))
-                        fprintf(fp, "to (%d,%d) ", rr_graph.node_xhigh(rr_node),
-                                rr_graph.node_yhigh(rr_node));
+                    if ((ilow != device_ctx.rr_nodes[inode].xhigh())
+                        || (jlow != device_ctx.rr_nodes[inode].yhigh()))
+                        fprintf(fp, "to (%d,%d) ", device_ctx.rr_nodes[inode].xhigh(),
+                                device_ctx.rr_nodes[inode].yhigh());
 
                     switch (rr_type) {
                         case IPIN:
@@ -1275,15 +1276,15 @@ void print_route(FILE* fp, const vtr::vector<ClusterNetId, t_traceback>& traceba
                         default:
                             VPR_FATAL_ERROR(VPR_ERROR_ROUTE,
                                             "in print_route: Unexpected traceback element type: %d (%s).\n",
-                                            rr_type, rr_graph.node_type_string(rr_node));
+                                            rr_type, device_ctx.rr_nodes[inode].type_string());
                             break;
                     }
 
-                    fprintf(fp, "%d  ", rr_graph.node_ptc_num(rr_node));
+                    fprintf(fp, "%d  ", device_ctx.rr_nodes[inode].ptc_num());
 
                     auto physical_tile = device_ctx.grid[ilow][jlow].type;
                     if (!is_io_type(physical_tile) && (rr_type == IPIN || rr_type == OPIN)) {
-                        int pin_num = rr_graph.node_pin_num(rr_node);
+                        int pin_num = device_ctx.rr_nodes[inode].ptc_num();
                         int xoffset = device_ctx.grid[ilow][jlow].width_offset;
                         int yoffset = device_ctx.grid[ilow][jlow].height_offset;
                         int sub_tile_offset = physical_tile->get_sub_tile_loc_from_pin(pin_num);
@@ -1657,7 +1658,7 @@ void print_rr_node_route_inf_dot() {
     VTR_LOG("\tnode[shape=record]\n");
     for (size_t inode = 0; inode < route_ctx.rr_node_route_inf.size(); ++inode) {
         if (!std::isinf(route_ctx.rr_node_route_inf[inode].path_cost)) {
-            VTR_LOG("\tnode%zu[label=\"{%zu (%s)", inode, inode, rr_graph.node_type_string(RRNodeId(inode)));
+            VTR_LOG("\tnode%zu[label=\"{%zu (%s)", inode, inode, device_ctx.rr_nodes[inode].type_string());
             if (route_ctx.rr_node_route_inf[inode].occ() > rr_graph.node_capacity(RRNodeId(inode))) {
                 VTR_LOG(" x");
             }

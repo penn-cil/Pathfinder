@@ -1,7 +1,7 @@
 	<config>
-		<inputs>
+		<verilog_files>
 		<!-- Leave empty to be able to test with config-->
-		</inputs>
+		</verilog_files>
 		<output>
 		<!-- Leave empty to be able to test with config-->
 		</output>

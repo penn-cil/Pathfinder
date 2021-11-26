@@ -1,4 +1,4 @@
-#include "catch2/catch_test_macros.hpp"
+#include "catch.hpp"
 
 #include "vpr_api.h"
 #include "vpr_signal_handler.h"

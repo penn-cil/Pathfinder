@@ -262,7 +262,7 @@ class RrGraphSerializer final : public uxsd::RrGraphBase<RrGraphContextTypes> {
         RRGraphBuilder* rr_graph_builder,
         RRGraphView* rr_graph,
         std::vector<t_rr_switch_inf>* rr_switch_inf,
-        vtr::vector<RRIndexedDataId, t_rr_indexed_data>* rr_indexed_data,
+        std::vector<t_rr_indexed_data>* rr_indexed_data,
         const size_t num_arch_switches,
         const t_arch_switch_inf* arch_switch_inf,
         const std::vector<t_segment_inf>& segment_inf,
@@ -601,10 +601,9 @@ class RrGraphSerializer final : public uxsd::RrGraphBase<RrGraphContextTypes> {
 
     inline int init_node_loc(int& inode, int ptc, int xhigh, int xlow, int yhigh, int ylow) final {
         auto node = (*rr_nodes_)[inode];
-        RRNodeId node_id = node.id();
 
-        rr_graph_builder_->set_node_coordinates(node_id, xlow, ylow, xhigh, yhigh);
-        rr_graph_builder_->set_node_ptc_num(node_id, ptc);
+        node.set_coordinates(xlow, ylow, xhigh, yhigh);
+        node.set_ptc_num(ptc);
         return inode;
     }
     inline void finish_node_loc(int& /*inode*/) final {}
@@ -613,24 +612,23 @@ class RrGraphSerializer final : public uxsd::RrGraphBase<RrGraphContextTypes> {
     }
 
     inline int get_node_loc_ptc(const t_rr_node& node) final {
-        return rr_graph_->node_ptc_num(node.id());
+        return node.ptc_num();
     }
     inline int get_node_loc_xhigh(const t_rr_node& node) final {
-        return rr_graph_->node_xhigh(node.id());
+        return node.xhigh();
     }
     inline int get_node_loc_xlow(const t_rr_node& node) final {
-        return rr_graph_->node_xlow(node.id());
+        return node.xlow();
     }
     inline int get_node_loc_yhigh(const t_rr_node& node) final {
-        return rr_graph_->node_yhigh(node.id());
+        return node.yhigh();
     }
     inline int get_node_loc_ylow(const t_rr_node& node) final {
-        return rr_graph_->node_ylow(node.id());
+        return node.ylow();
     }
 
     inline void set_node_loc_side(uxsd::enum_loc_side side, int& inode) final {
         auto node = (*rr_nodes_)[inode];
-        RRNodeId node_id = node.id();
         const auto& rr_graph = (*rr_graph_);
 
         if (uxsd::enum_loc_side::UXSD_INVALID == side) {
@@ -644,7 +642,7 @@ class RrGraphSerializer final : public uxsd::RrGraphBase<RrGraphContextTypes> {
             std::bitset<NUM_SIDES> sides_to_add = from_uxsd_loc_side(side);
             for (const e_side& side_to_add : SIDES) {
                 if (sides_to_add[side_to_add]) {
-                    rr_graph_builder_->add_node_side(node_id, side_to_add);
+                    node.add_side(side_to_add);
                 }
             }
         }
@@ -654,7 +652,7 @@ class RrGraphSerializer final : public uxsd::RrGraphBase<RrGraphContextTypes> {
         if (rr_graph.node_type(node.id()) == IPIN || rr_graph.node_type(node.id()) == OPIN) {
             std::bitset<NUM_SIDES> sides_bitset;
             for (const e_side& side : SIDES) {
-                if (rr_graph.is_node_on_specific_side(node.id(), side)) {
+                if (node.is_node_on_specific_side(side)) {
                     sides_bitset.set(side);
                 }
             }
@@ -672,8 +670,7 @@ class RrGraphSerializer final : public uxsd::RrGraphBase<RrGraphContextTypes> {
      */
     inline int init_node_timing(int& inode, float C, float R) final {
         auto node = (*rr_nodes_)[inode];
-        RRNodeId node_id = node.id();
-        rr_graph_builder_->set_node_rc_index(node_id, NodeRCIndex(find_create_rr_rc_data(R, C)));
+        node.set_rc_index(find_create_rr_rc_data(R, C));
         return inode;
     }
     inline void finish_node_timing(int& /*inode*/) final {}
@@ -705,29 +702,27 @@ class RrGraphSerializer final : public uxsd::RrGraphBase<RrGraphContextTypes> {
         }
 
         auto node = (*rr_nodes_)[inode];
-        RRNodeId node_id = node.id();
-
         if (GRAPH_GLOBAL == graph_type_) {
-            rr_graph_builder_->set_node_cost_index(node_id, RRIndexedDataId(0));
+            node.set_cost_index(0);
         } else if (rr_graph.node_type(node.id()) == CHANX) {
-            rr_graph_builder_->set_node_cost_index(node_id, RRIndexedDataId(CHANX_COST_INDEX_START + segment_id));
-            seg_index_[rr_graph.node_cost_index(node.id())] = segment_id;
+            node.set_cost_index(CHANX_COST_INDEX_START + segment_id);
+            seg_index_[node.cost_index()] = segment_id;
         } else if (rr_graph.node_type(node.id()) == CHANY) {
-            rr_graph_builder_->set_node_cost_index(node_id, RRIndexedDataId(CHANX_COST_INDEX_START + segment_inf_.size() + segment_id));
-            seg_index_[rr_graph.node_cost_index(node.id())] = segment_id;
+            node.set_cost_index(CHANX_COST_INDEX_START + segment_inf_.size() + segment_id);
+            seg_index_[node.cost_index()] = segment_id;
         }
         return inode;
     }
     inline void finish_node_segment(int& /*inode*/) final {}
     inline int get_node_segment_segment_id(const t_rr_node& node) final {
-        return (*rr_indexed_data_)[(*rr_graph_).node_cost_index(node.id())].seg_index;
+        return (*rr_indexed_data_)[node.cost_index()].seg_index;
     }
 
     inline const t_rr_node get_node_segment(const t_rr_node& node) final {
         return node;
     }
     inline bool has_node_segment(const t_rr_node& node) final {
-        return (*rr_indexed_data_)[(*rr_graph_).node_cost_index(node.id())].seg_index != -1;
+        return (*rr_indexed_data_)[node.cost_index()].seg_index != -1;
     }
 
     inline MetadataBind init_node_metadata(int& inode) final {
@@ -755,7 +750,7 @@ class RrGraphSerializer final : public uxsd::RrGraphBase<RrGraphContextTypes> {
      * </xs:complexType>
      */
     inline void preallocate_rr_nodes_node(void*& /*ctx*/, size_t size) final {
-        rr_graph_builder_->reserve_nodes(size);
+        rr_nodes_->reserve(size);
     }
     inline int add_rr_nodes_node(void*& /*ctx*/, unsigned int capacity, unsigned int id, uxsd::enum_node_type type) final {
         // make_room_in_vector will not allocate if preallocate_rr_nodes_node
@@ -765,10 +760,9 @@ class RrGraphSerializer final : public uxsd::RrGraphBase<RrGraphContextTypes> {
         const auto& rr_graph = (*rr_graph_);
         rr_nodes_->make_room_for_node(RRNodeId(id));
         auto node = (*rr_nodes_)[id];
-        RRNodeId node_id = node.id();
 
-        rr_graph_builder_->set_node_type(node_id, from_uxsd_node_type(type));
-        rr_graph_builder_->set_node_capacity(node_id, capacity);
+        node.set_capacity(capacity);
+        node.set_type(from_uxsd_node_type(type));
 
         switch (rr_graph.node_type(node.id())) {
             case CHANX:
@@ -776,16 +770,16 @@ class RrGraphSerializer final : public uxsd::RrGraphBase<RrGraphContextTypes> {
             case CHANY:
                 break;
             case SOURCE:
-                rr_graph_builder_->set_node_cost_index(node_id, RRIndexedDataId(SOURCE_COST_INDEX));
+                node.set_cost_index(SOURCE_COST_INDEX);
                 break;
             case SINK:
-                rr_graph_builder_->set_node_cost_index(node_id, RRIndexedDataId(SINK_COST_INDEX));
+                node.set_cost_index(SINK_COST_INDEX);
                 break;
             case OPIN:
-                rr_graph_builder_->set_node_cost_index(node_id, RRIndexedDataId(OPIN_COST_INDEX));
+                node.set_cost_index(OPIN_COST_INDEX);
                 break;
             case IPIN:
-                rr_graph_builder_->set_node_cost_index(node_id, RRIndexedDataId(IPIN_COST_INDEX));
+                node.set_cost_index(IPIN_COST_INDEX);
                 break;
             default:
                 report_error(
@@ -793,7 +787,7 @@ class RrGraphSerializer final : public uxsd::RrGraphBase<RrGraphContextTypes> {
                     type);
         }
 
-        rr_graph_builder_->set_node_rc_index(node_id, NodeRCIndex(find_create_rr_rc_data(0, 0)));
+        node.set_rc_index(find_create_rr_rc_data(0, 0));
 
         return id;
     }
@@ -822,8 +816,6 @@ class RrGraphSerializer final : public uxsd::RrGraphBase<RrGraphContextTypes> {
     inline void set_node_direction(uxsd::enum_node_direction direction, int& inode) final {
         const auto& rr_graph = (*rr_graph_);
         auto node = (*rr_nodes_)[inode];
-        RRNodeId node_id = node.id();
-
         if (direction == uxsd::enum_node_direction::UXSD_INVALID) {
             if (rr_graph.node_type(node.id()) == CHANX || rr_graph.node_type(node.id()) == CHANY) {
                 report_error(
@@ -831,7 +823,7 @@ class RrGraphSerializer final : public uxsd::RrGraphBase<RrGraphContextTypes> {
                     inode, rr_graph.node_type(node.id()));
             }
         } else {
-            rr_graph_builder_->set_node_direction(node_id, from_uxsd_node_direction(direction));
+            node.set_direction(from_uxsd_node_direction(direction));
         }
     }
     inline uxsd::enum_node_direction get_node_direction(const t_rr_node& node) final {
@@ -872,7 +864,7 @@ class RrGraphSerializer final : public uxsd::RrGraphBase<RrGraphContextTypes> {
      * </xs:complexType>
      */
     inline void preallocate_rr_edges_edge(void*& /*ctx*/, size_t size) final {
-        rr_graph_builder_->reserve_edges(size);
+        rr_nodes_->reserve_edges(size);
         if (read_edge_metadata_) {
             rr_edge_metadata_->reserve(size);
         }
@@ -891,7 +883,7 @@ class RrGraphSerializer final : public uxsd::RrGraphBase<RrGraphContextTypes> {
             bind.set_ignore();
         }
 
-        rr_graph_builder_->emplace_back_edge(RRNodeId(src_node), RRNodeId(sink_node), switch_id);
+        rr_nodes_->emplace_back_edge(RRNodeId(src_node), RRNodeId(sink_node), switch_id);
         return bind;
     }
     inline void finish_rr_edges_edge(MetadataBind& bind) final {
@@ -958,8 +950,8 @@ class RrGraphSerializer final : public uxsd::RrGraphBase<RrGraphContextTypes> {
         // Partition the rr graph edges for efficient access to
         // configurable/non-configurable edge subsets. Must be done after RR
         // switches have been allocated.
-        rr_graph_builder_->mark_edges_as_rr_switch_ids();
-        rr_graph_builder_->partition_edges();
+        rr_nodes_->mark_edges_as_rr_switch_ids();
+        rr_nodes_->partition_edges();
 
         for (int source_node = 0; source_node < (ssize_t)rr_nodes_->size(); ++source_node) {
             int num_edges = rr_nodes_->num_edges(RRNodeId(source_node));
@@ -1549,7 +1541,7 @@ class RrGraphSerializer final : public uxsd::RrGraphBase<RrGraphContextTypes> {
     void finish_load() final {
         process_rr_node_indices();
 
-        rr_graph_builder_->init_fan_in();
+        rr_nodes_->init_fan_in();
 
         alloc_and_load_rr_indexed_data(
             segment_inf_,
@@ -1558,7 +1550,7 @@ class RrGraphSerializer final : public uxsd::RrGraphBase<RrGraphContextTypes> {
 
         VTR_ASSERT(rr_indexed_data_->size() == seg_index_.size());
         for (size_t i = 0; i < seg_index_.size(); ++i) {
-            (*rr_indexed_data_)[RRIndexedDataId(i)].seg_index = seg_index_[RRIndexedDataId(i)];
+            (*rr_indexed_data_)[i].seg_index = seg_index_[i];
         }
 
         VTR_ASSERT(read_rr_graph_filename_ != nullptr);
@@ -1847,7 +1839,7 @@ class RrGraphSerializer final : public uxsd::RrGraphBase<RrGraphContextTypes> {
     }
 
     // Temporary storage
-    vtr::vector<RRIndexedDataId, short> seg_index_;
+    std::vector<int> seg_index_;
     std::string temp_string_;
 
     // Constant mapping which is frequently used
@@ -1860,7 +1852,7 @@ class RrGraphSerializer final : public uxsd::RrGraphBase<RrGraphContextTypes> {
     RRGraphBuilder* rr_graph_builder_;
     RRGraphView* rr_graph_;
     std::vector<t_rr_switch_inf>* rr_switch_inf_;
-    vtr::vector<RRIndexedDataId, t_rr_indexed_data>* rr_indexed_data_;
+    std::vector<t_rr_indexed_data>* rr_indexed_data_;
     t_rr_node_indices* rr_node_indices_;
     std::string* read_rr_graph_filename_;
 

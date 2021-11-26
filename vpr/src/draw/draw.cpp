@@ -115,8 +115,8 @@ static void draw_pin_to_pin(int opin, int ipin, ezgl::renderer* g);
 static void draw_pin_to_sink(int ipin_node, int sink_node, ezgl::renderer* g);
 static void draw_source_to_pin(int source_node, int opin_node, ezgl::renderer* g);
 static void draw_rr_switch(float from_x, float from_y, float to_x, float to_y, bool buffered, bool switch_configurable, ezgl::renderer* g);
-static void draw_chany_to_chany_edge(RRNodeId from_node, RRNodeId to_node, int to_track, short switch_type, ezgl::renderer* g);
-static void draw_chanx_to_chanx_edge(RRNodeId from_node, RRNodeId to_node, int to_track, short switch_type, ezgl::renderer* g);
+static void draw_chany_to_chany_edge(int from_node, int to_node, int to_track, short switch_type, ezgl::renderer* g);
+static void draw_chanx_to_chanx_edge(int from_node, int to_node, int to_track, short switch_type, ezgl::renderer* g);
 static void draw_chanx_to_chany_edge(int chanx_node, int chanx_track, int chany_node, int chany_track, enum e_edge_dir edge_dir, short switch_type, ezgl::renderer* g);
 static int get_track_num(int inode, const vtr::OffsetMatrix<int>& chanx_track, const vtr::OffsetMatrix<int>& chany_track);
 static bool draw_if_net_highlighted(ClusterNetId inet);
@@ -1459,10 +1459,9 @@ void draw_rr(ezgl::renderer* g) {
     g->set_line_dash(ezgl::line_dash::none);
 
     for (size_t inode = 0; inode < device_ctx.rr_nodes.size(); inode++) {
-        RRNodeId rr_node = RRNodeId(inode);
         if (!draw_state->draw_rr_node[inode].node_highlighted) {
             /* If not highlighted node, assign color based on type. */
-            switch (rr_graph.node_type(rr_node)) {
+            switch (rr_graph.node_type(RRNodeId(inode))) {
                 case CHANX:
                 case CHANY:
                     draw_state->draw_rr_node[inode].color = DEFAULT_RR_NODE_COLOR;
@@ -1485,7 +1484,7 @@ void draw_rr(ezgl::renderer* g) {
         }
 
         /* Now call drawing routines to draw the node. */
-        switch (rr_graph.node_type(rr_node)) {
+        switch (rr_graph.node_type(RRNodeId(inode))) {
             case SINK:
                 draw_rr_src_sink(inode, draw_state->draw_rr_node[inode].color, g);
                 break;
@@ -1516,7 +1515,7 @@ void draw_rr(ezgl::renderer* g) {
 
             default:
                 vpr_throw(VPR_ERROR_OTHER, __FILE__, __LINE__,
-                          "in draw_rr: Unexpected rr_node type: %d.\n", rr_graph.node_type(rr_node));
+                          "in draw_rr: Unexpected rr_node type: %d.\n", rr_graph.node_type(RRNodeId(inode)));
         }
     }
 
@@ -1526,14 +1525,13 @@ void draw_rr(ezgl::renderer* g) {
 static void draw_rr_chan(int inode, const ezgl::color color, ezgl::renderer* g) {
     auto& device_ctx = g_vpr_ctx.device();
     const auto& rr_graph = device_ctx.rr_graph;
-    auto rr_node = RRNodeId(inode);
 
-    t_rr_type type = rr_graph.node_type(rr_node);
+    t_rr_type type = rr_graph.node_type(RRNodeId(inode));
 
     VTR_ASSERT(type == CHANX || type == CHANY);
 
     ezgl::rectangle bound_box = draw_get_rr_chan_bbox(inode);
-    Direction dir = rr_graph.node_direction(rr_node);
+    Direction dir = rr_graph.node_direction(RRNodeId(inode));
 
     //We assume increasing direction, and swap if needed
     ezgl::point2d start = bound_box.bottom_left();
@@ -1559,8 +1557,8 @@ static void draw_rr_chan(int inode, const ezgl::color color, ezgl::renderer* g) 
     int coord_min = -1;
     int coord_max = -1;
     if (type == CHANX) {
-        coord_min = rr_graph.node_xlow(rr_node);
-        coord_max = rr_graph.node_xhigh(rr_node);
+        coord_min = device_ctx.rr_nodes[inode].xlow();
+        coord_max = device_ctx.rr_nodes[inode].xhigh();
         if (dir == Direction::INC) {
             mux_dir = RIGHT;
         } else {
@@ -1568,8 +1566,8 @@ static void draw_rr_chan(int inode, const ezgl::color color, ezgl::renderer* g) 
         }
     } else {
         VTR_ASSERT(type == CHANY);
-        coord_min = rr_graph.node_ylow(rr_node);
-        coord_max = rr_graph.node_yhigh(rr_node);
+        coord_min = device_ctx.rr_nodes[inode].ylow();
+        coord_max = device_ctx.rr_nodes[inode].yhigh();
         if (dir == Direction::INC) {
             mux_dir = TOP;
         } else {
@@ -1614,7 +1612,7 @@ static void draw_rr_chan(int inode, const ezgl::color color, ezgl::renderer* g) 
         if (switchpoint_min == 0) {
             if (dir != Direction::BIDIR) {
                 //Draw a mux at the start of each wire, labelled with it's size (#inputs)
-                draw_mux_with_size(start, mux_dir, WIRE_DRAWING_WIDTH, rr_graph.node_fan_in(rr_node), g);
+                draw_mux_with_size(start, mux_dir, WIRE_DRAWING_WIDTH, rr_graph.node_fan_in(RRNodeId(inode)), g);
             }
         } else {
             //Draw arrows and label with switch point
@@ -1640,7 +1638,7 @@ static void draw_rr_chan(int inode, const ezgl::color color, ezgl::renderer* g) 
         if (switchpoint_max == 0) {
             if (dir != Direction::BIDIR) {
                 //Draw a mux at the start of each wire, labelled with it's size (#inputs)
-                draw_mux_with_size(start, mux_dir, WIRE_DRAWING_WIDTH, rr_graph.node_fan_in(rr_node), g);
+                draw_mux_with_size(start, mux_dir, WIRE_DRAWING_WIDTH, rr_graph.node_fan_in(RRNodeId(inode)), g);
             }
         } else {
             //Draw arrows and label with switch point
@@ -1672,13 +1670,12 @@ static void draw_rr_edges(int inode, ezgl::renderer* g) {
     t_draw_state* draw_state = get_draw_state_vars();
     auto& device_ctx = g_vpr_ctx.device();
     const auto& rr_graph = device_ctx.rr_graph;
-    auto rr_node = RRNodeId(inode);
 
     t_rr_type from_type, to_type;
     int to_node, from_ptc_num, to_ptc_num;
     short switch_type;
 
-    from_type = rr_graph.node_type(rr_node);
+    from_type = rr_graph.node_type(RRNodeId(inode));
 
     if ((draw_state->draw_rr_toggle == DRAW_NODES_RR)
         || (draw_state->draw_rr_toggle == DRAW_NODES_SBOX_RR && (from_type == OPIN || from_type == SOURCE || from_type == IPIN))
@@ -1686,12 +1683,12 @@ static void draw_rr_edges(int inode, ezgl::renderer* g) {
         return; /* Nothing to draw. */
     }
 
-    from_ptc_num = rr_graph.node_ptc_num(RRNodeId(inode));
+    from_ptc_num = device_ctx.rr_nodes[inode].ptc_num();
 
     for (t_edge_size iedge = 0, l = device_ctx.rr_nodes[inode].num_edges(); iedge < l; iedge++) {
         to_node = device_ctx.rr_nodes[inode].edge_sink_node(iedge);
         to_type = rr_graph.node_type(RRNodeId(to_node));
-        to_ptc_num = rr_graph.node_ptc_num(RRNodeId(to_node));
+        to_ptc_num = device_ctx.rr_nodes[to_node].ptc_num();
         bool edge_configurable = device_ctx.rr_nodes[inode].edge_is_configurable(iedge);
 
         switch (from_type) {
@@ -1773,7 +1770,7 @@ static void draw_rr_edges(int inode, ezgl::renderer* g) {
                             g->set_color(blk_DARKGREEN);
                         }
                         switch_type = device_ctx.rr_nodes[inode].edge_switch(iedge);
-                        draw_chanx_to_chanx_edge(RRNodeId(inode), RRNodeId(to_node),
+                        draw_chanx_to_chanx_edge(inode, to_node,
                                                  to_ptc_num, switch_type, g);
                         break;
 
@@ -1861,7 +1858,7 @@ static void draw_rr_edges(int inode, ezgl::renderer* g) {
                             g->set_color(blk_DARKGREEN);
                         }
                         switch_type = device_ctx.rr_nodes[inode].edge_switch(iedge);
-                        draw_chany_to_chany_edge(RRNodeId(inode), RRNodeId(to_node),
+                        draw_chany_to_chany_edge(inode, to_node,
                                                  to_ptc_num, switch_type, g);
                         break;
 
@@ -1939,10 +1936,10 @@ static void draw_chanx_to_chany_edge(int chanx_node, int chanx_track, int chany_
     y1 = chanx_bbox.bottom();
     x2 = chany_bbox.left();
 
-    chanx_xlow = rr_graph.node_xlow(RRNodeId(chanx_node));
-    chanx_y = rr_graph.node_ylow(RRNodeId(chanx_node));
-    chany_x = rr_graph.node_xlow(RRNodeId(chany_node));
-    chany_ylow = rr_graph.node_ylow(RRNodeId(chany_node));
+    chanx_xlow = device_ctx.rr_nodes[chanx_node].xlow();
+    chanx_y = device_ctx.rr_nodes[chanx_node].ylow();
+    chany_x = device_ctx.rr_nodes[chany_node].xlow();
+    chany_ylow = device_ctx.rr_nodes[chany_node].ylow();
 
     if (chanx_xlow <= chany_x) { /* Can draw connection going right */
         /* Connection not at end of the CHANX segment. */
@@ -1992,7 +1989,7 @@ static void draw_chanx_to_chany_edge(int chanx_node, int chanx_track, int chany_
     }
 }
 
-static void draw_chanx_to_chanx_edge(RRNodeId from_node, RRNodeId to_node, int to_track, short switch_type, ezgl::renderer* g) {
+static void draw_chanx_to_chanx_edge(int from_node, int to_node, int to_track, short switch_type, ezgl::renderer* g) {
     /* Draws a connection between two x-channel segments.  Passing in the track *
      * numbers allows this routine to be used for both rr_graph and routing     *
      * drawing->                                                                 */
@@ -2008,18 +2005,18 @@ static void draw_chanx_to_chanx_edge(RRNodeId from_node, RRNodeId to_node, int t
     int from_xlow, to_xlow, from_xhigh, to_xhigh;
 
     // Get the coordinates of the channel wires.
-    from_chan = draw_get_rr_chan_bbox(size_t(from_node));
-    to_chan = draw_get_rr_chan_bbox(size_t(to_node));
+    from_chan = draw_get_rr_chan_bbox(from_node);
+    to_chan = draw_get_rr_chan_bbox(to_node);
 
     /* (x1, y1) point on from_node, (x2, y2) point on to_node. */
 
     y1 = from_chan.bottom();
     y2 = to_chan.bottom();
 
-    from_xlow = rr_graph.node_xlow(from_node);
-    from_xhigh = rr_graph.node_xhigh(from_node);
-    to_xlow = rr_graph.node_xlow(to_node);
-    to_xhigh = rr_graph.node_xhigh(to_node);
+    from_xlow = device_ctx.rr_nodes[from_node].xlow();
+    from_xhigh = device_ctx.rr_nodes[from_node].xhigh();
+    to_xlow = device_ctx.rr_nodes[to_node].xlow();
+    to_xhigh = device_ctx.rr_nodes[to_node].xhigh();
     if (to_xhigh < from_xlow) { /* From right to left */
         /* UDSD Note by WMF: could never happen for INC wires, unless U-turn. For DEC
          * wires this handles well */
@@ -2037,7 +2034,7 @@ static void draw_chanx_to_chanx_edge(RRNodeId from_node, RRNodeId to_node, int t
      * will be drawn on top of each other for bidirectional connections.        */
 
     else {
-        if (rr_graph.node_direction(to_node) != Direction::BIDIR) {
+        if (rr_graph.node_direction(RRNodeId(to_node)) != Direction::BIDIR) {
             /* must connect to to_node's wire beginning at x2 */
             if (to_track % 2 == 0) { /* INC wire starts at leftmost edge */
                 VTR_ASSERT(from_xlow < to_xlow);
@@ -2077,14 +2074,14 @@ static void draw_chanx_to_chanx_edge(RRNodeId from_node, RRNodeId to_node, int t
     g->draw_line({x1, y1}, {x2, y2});
 
     if (draw_state->draw_rr_toggle == DRAW_ALL_RR
-        || draw_state->draw_rr_node[size_t(from_node)].node_highlighted) {
+        || draw_state->draw_rr_node[from_node].node_highlighted) {
         draw_rr_switch(x1, y1, x2, y2,
                        device_ctx.rr_switch_inf[switch_type].buffered(),
                        device_ctx.rr_switch_inf[switch_type].configurable(), g);
     }
 }
 
-static void draw_chany_to_chany_edge(RRNodeId from_node, RRNodeId to_node, int to_track, short switch_type, ezgl::renderer* g) {
+static void draw_chany_to_chany_edge(int from_node, int to_node, int to_track, short switch_type, ezgl::renderer* g) {
     t_draw_state* draw_state = get_draw_state_vars();
     t_draw_coords* draw_coords = get_draw_coords_vars();
     auto& device_ctx = g_vpr_ctx.device();
@@ -2100,15 +2097,15 @@ static void draw_chany_to_chany_edge(RRNodeId from_node, RRNodeId to_node, int t
     int from_ylow, to_ylow, from_yhigh, to_yhigh; //, from_x, to_x;
 
     // Get the coordinates of the channel wires.
-    from_chan = draw_get_rr_chan_bbox(size_t(from_node));
-    to_chan = draw_get_rr_chan_bbox(size_t(to_node));
+    from_chan = draw_get_rr_chan_bbox(from_node);
+    to_chan = draw_get_rr_chan_bbox(to_node);
 
-    // from_x = rr_graph.node_xlow(RRNodeId(from_node));
-    // to_x = rr_graph.node_xlow(RRNodeId(to_node));
-    from_ylow = rr_graph.node_ylow(from_node);
-    from_yhigh = rr_graph.node_yhigh(from_node);
-    to_ylow = rr_graph.node_ylow(to_node);
-    to_yhigh = rr_graph.node_yhigh(to_node);
+    // from_x = device_ctx.rr_nodes[from_node].xlow();
+    // to_x = device_ctx.rr_nodes[to_node].xlow();
+    from_ylow = device_ctx.rr_nodes[from_node].ylow();
+    from_yhigh = device_ctx.rr_nodes[from_node].yhigh();
+    to_ylow = device_ctx.rr_nodes[to_node].ylow();
+    to_yhigh = device_ctx.rr_nodes[to_node].yhigh();
 
     /* (x1, y1) point on from_node, (x2, y2) point on to_node. */
 
@@ -2129,7 +2126,7 @@ static void draw_chany_to_chany_edge(RRNodeId from_node, RRNodeId to_node, int t
 
     /* UDSD Modification by WMF Begin */
     else {
-        if (rr_graph.node_direction(to_node) != Direction::BIDIR) {
+        if (rr_graph.node_direction(RRNodeId(to_node)) != Direction::BIDIR) {
             if (to_track % 2 == 0) { /* INC wire starts at bottom edge */
 
                 y2 = to_chan.bottom();
@@ -2167,7 +2164,7 @@ static void draw_chany_to_chany_edge(RRNodeId from_node, RRNodeId to_node, int t
     g->draw_line({x1, y1}, {x2, y2});
 
     if (draw_state->draw_rr_toggle == DRAW_ALL_RR
-        || draw_state->draw_rr_node[size_t(from_node)].node_highlighted) {
+        || draw_state->draw_rr_node[from_node].node_highlighted) {
         draw_rr_switch(x1, y1, x2, y2,
                        device_ctx.rr_switch_inf[switch_type].buffered(),
                        device_ctx.rr_switch_inf[switch_type].configurable(), g);
@@ -2184,29 +2181,28 @@ ezgl::rectangle draw_get_rr_chan_bbox(int inode) {
     t_draw_coords* draw_coords = get_draw_coords_vars();
     auto& device_ctx = g_vpr_ctx.device();
     const auto& rr_graph = device_ctx.rr_graph;
-    auto rr_node = RRNodeId(inode);
 
-    switch (rr_graph.node_type(rr_node)) {
+    switch (rr_graph.node_type(RRNodeId(inode))) {
         case CHANX:
-            left = draw_coords->tile_x[rr_graph.node_xlow(rr_node)];
-            right = draw_coords->tile_x[rr_graph.node_xhigh(rr_node)]
+            left = draw_coords->tile_x[device_ctx.rr_nodes[inode].xlow()];
+            right = draw_coords->tile_x[device_ctx.rr_nodes[inode].xhigh()]
                     + draw_coords->get_tile_width();
-            bottom = draw_coords->tile_y[rr_graph.node_ylow(rr_node)]
+            bottom = draw_coords->tile_y[device_ctx.rr_nodes[inode].ylow()]
                      + draw_coords->get_tile_width()
-                     + (1. + rr_graph.node_track_num(rr_node));
-            top = draw_coords->tile_y[rr_graph.node_ylow(rr_node)]
+                     + (1. + device_ctx.rr_nodes[inode].ptc_num());
+            top = draw_coords->tile_y[device_ctx.rr_nodes[inode].ylow()]
                   + draw_coords->get_tile_width()
-                  + (1. + rr_graph.node_track_num(rr_node));
+                  + (1. + device_ctx.rr_nodes[inode].ptc_num());
             break;
         case CHANY:
-            left = draw_coords->tile_x[rr_graph.node_xlow(rr_node)]
+            left = draw_coords->tile_x[device_ctx.rr_nodes[inode].xlow()]
                    + draw_coords->get_tile_width()
-                   + (1. + rr_graph.node_track_num(rr_node));
-            right = draw_coords->tile_x[rr_graph.node_xlow(rr_node)]
+                   + (1. + device_ctx.rr_nodes[inode].ptc_num());
+            right = draw_coords->tile_x[device_ctx.rr_nodes[inode].xlow()]
                     + draw_coords->get_tile_width()
-                    + (1. + rr_graph.node_track_num(rr_node));
-            bottom = draw_coords->tile_y[rr_graph.node_ylow(rr_node)];
-            top = draw_coords->tile_y[rr_graph.node_yhigh(rr_node)]
+                    + (1. + device_ctx.rr_nodes[inode].ptc_num());
+            bottom = draw_coords->tile_y[device_ctx.rr_nodes[inode].ylow()];
+            top = draw_coords->tile_y[device_ctx.rr_nodes[inode].yhigh()]
                   + draw_coords->get_tile_width();
             break;
         default:
@@ -2255,9 +2251,8 @@ static void draw_rr_pin(int inode, const ezgl::color& color, ezgl::renderer* g) 
     float xcen, ycen;
     char str[vtr::bufsize];
     auto& device_ctx = g_vpr_ctx.device();
-    const auto& rr_graph = device_ctx.rr_graph;
 
-    int ipin = rr_graph.node_pin_num(RRNodeId(inode));
+    int ipin = device_ctx.rr_nodes[inode].ptc_num();
 
     g->set_color(color);
 
@@ -2266,7 +2261,7 @@ static void draw_rr_pin(int inode, const ezgl::color& color, ezgl::renderer* g) 
      * - draw the pin on each side that it appears
      */
     for (const e_side& pin_side : SIDES) {
-        if (!rr_graph.is_node_on_specific_side(RRNodeId(inode), pin_side)) {
+        if (!device_ctx.rr_nodes[inode].is_node_on_specific_side(pin_side)) {
             continue;
         }
         draw_get_rr_pin_coords(inode, &xcen, &ycen, pin_side);
@@ -2296,16 +2291,14 @@ void draw_get_rr_pin_coords(const t_rr_node& node, float* xcen, float* ycen, con
     float offset, xc, yc, step;
     t_physical_tile_type_ptr type;
     auto& device_ctx = g_vpr_ctx.device();
-    const auto& rr_graph = device_ctx.rr_graph;
-    auto rr_node = node.id();
 
-    i = rr_graph.node_xlow(rr_node);
-    j = rr_graph.node_ylow(rr_node);
+    i = node.xlow();
+    j = node.ylow();
 
     xc = draw_coords->tile_x[i];
     yc = draw_coords->tile_y[j];
 
-    ipin = rr_graph.node_pin_num(rr_node);
+    ipin = node.ptc_num();
     type = device_ctx.grid[i][j].type;
     pins_per_sub_tile = type->num_pins / type->capacity;
     k = ipin / pins_per_sub_tile;
@@ -2352,7 +2345,6 @@ static void draw_rr_src_sink(int inode, ezgl::color color, ezgl::renderer* g) {
     t_draw_coords* draw_coords = get_draw_coords_vars();
 
     auto& device_ctx = g_vpr_ctx.device();
-    const auto& rr_graph = device_ctx.rr_graph;
 
     float xcen, ycen;
     draw_get_rr_src_sink_coords(device_ctx.rr_nodes[inode], &xcen, &ycen);
@@ -2364,7 +2356,7 @@ static void draw_rr_src_sink(int inode, ezgl::color color, ezgl::renderer* g) {
         {xcen + draw_coords->pin_size, ycen + draw_coords->pin_size});
 
     std::string str = vtr::string_fmt("%d",
-                                      rr_graph.node_class_num(RRNodeId(inode)));
+                                      device_ctx.rr_nodes[inode].ptc_num());
     g->set_color(ezgl::BLACK);
     g->draw_text({xcen, ycen}, str.c_str(), 2 * draw_coords->pin_size,
                  2 * draw_coords->pin_size);
@@ -2375,9 +2367,7 @@ static void draw_get_rr_src_sink_coords(const t_rr_node& node, float* xcen, floa
     t_draw_coords* draw_coords = get_draw_coords_vars();
 
     auto& device_ctx = g_vpr_ctx.device();
-    const auto& rr_graph = device_ctx.rr_graph;
-    RRNodeId rr_node = node.id();
-    t_physical_tile_type_ptr tile_type = device_ctx.grid[rr_graph.node_xlow(rr_node)][rr_graph.node_ylow(rr_node)].type;
+    t_physical_tile_type_ptr tile_type = device_ctx.grid[node.xlow()][node.ylow()].type;
 
     //Number of classes (i.e. src/sinks) we need to draw
     float num_class = tile_type->class_inf.size();
@@ -2390,11 +2380,11 @@ static void draw_get_rr_src_sink_coords(const t_rr_node& node, float* xcen, floa
         class_per_height = num_class / (height - 1);
     }
 
-    int class_height_offset = rr_graph.node_class_num(rr_node) / class_per_height; //Offset wrt block height
-    int class_height_shift = rr_graph.node_class_num(rr_node) % class_per_height;  //Offset within unit block
+    int class_height_offset = node.class_num() / class_per_height; //Offset wrt block height
+    int class_height_shift = node.class_num() % class_per_height;  //Offset within unit block
 
-    float xc = draw_coords->tile_x[rr_graph.node_xlow(rr_node)];
-    float yc = draw_coords->tile_y[rr_graph.node_ylow(rr_node) + class_height_offset];
+    float xc = draw_coords->tile_x[node.xlow()];
+    float yc = draw_coords->tile_y[node.ylow() + class_height_offset];
 
     *xcen = xc + 0.5 * draw_coords->get_tile_width();
 
@@ -2512,8 +2502,7 @@ void draw_partial_route(const std::vector<int>& rr_nodes_to_draw, ezgl::renderer
 
     for (size_t i = 1; i < rr_nodes_to_draw.size(); ++i) {
         int inode = rr_nodes_to_draw[i];
-        RRNodeId rr_node = RRNodeId(inode);
-        auto rr_type = rr_graph.node_type(rr_node);
+        auto rr_type = rr_graph.node_type(RRNodeId(inode));
 
         int prev_node = rr_nodes_to_draw[i - 1];
         auto prev_type = rr_graph.node_type(RRNodeId(prev_node));
@@ -2537,14 +2526,14 @@ void draw_partial_route(const std::vector<int>& rr_nodes_to_draw, ezgl::renderer
             }
             case CHANX: {
                 if (draw_state->draw_route_type == GLOBAL)
-                    chanx_track[rr_graph.node_xlow(rr_node)][rr_graph.node_ylow(rr_node)]++;
+                    chanx_track[device_ctx.rr_nodes[inode].xlow()][device_ctx.rr_nodes[inode].ylow()]++;
 
                 int itrack = get_track_num(inode, chanx_track, chany_track);
                 draw_rr_chan(inode, draw_state->draw_rr_node[inode].color, g);
 
                 switch (prev_type) {
                     case CHANX: {
-                        draw_chanx_to_chanx_edge(RRNodeId(prev_node), RRNodeId(inode),
+                        draw_chanx_to_chanx_edge(prev_node, inode,
                                                  itrack, switch_type, g);
                         break;
                     }
@@ -2571,7 +2560,7 @@ void draw_partial_route(const std::vector<int>& rr_nodes_to_draw, ezgl::renderer
             }
             case CHANY: {
                 if (draw_state->draw_route_type == GLOBAL)
-                    chany_track[rr_graph.node_xlow(rr_node)][rr_graph.node_ylow(rr_node)]++;
+                    chany_track[device_ctx.rr_nodes[inode].xlow()][device_ctx.rr_nodes[inode].ylow()]++;
 
                 int itrack = get_track_num(inode, chanx_track, chany_track);
                 draw_rr_chan(inode, draw_state->draw_rr_node[inode].color, g);
@@ -2585,7 +2574,7 @@ void draw_partial_route(const std::vector<int>& rr_nodes_to_draw, ezgl::renderer
                         break;
                     }
                     case CHANY: {
-                        draw_chany_to_chany_edge(RRNodeId(prev_node), RRNodeId(inode),
+                        draw_chany_to_chany_edge(prev_node, inode,
                                                  itrack, switch_type, g);
                         break;
                     }
@@ -2617,16 +2606,15 @@ static int get_track_num(int inode, const vtr::OffsetMatrix<int>& chanx_track, c
     t_rr_type rr_type;
     auto& device_ctx = g_vpr_ctx.device();
     const auto& rr_graph = device_ctx.rr_graph;
-    RRNodeId rr_node = RRNodeId(inode);
 
     if (get_draw_state_vars()->draw_route_type == DETAILED)
-        return (rr_graph.node_track_num(rr_node));
+        return (device_ctx.rr_nodes[inode].ptc_num());
 
     /* GLOBAL route stuff below. */
 
-    rr_type = rr_graph.node_type(rr_node);
-    i = rr_graph.node_xlow(rr_node); /* NB: Global rr graphs must have only unit */
-    j = rr_graph.node_ylow(rr_node); /* length channel segments.                 */
+    rr_type = rr_graph.node_type(RRNodeId(inode));
+    i = device_ctx.rr_nodes[inode].xlow(); /* NB: Global rr graphs must have only unit */
+    j = device_ctx.rr_nodes[inode].ylow(); /* length channel segments.                 */
 
     switch (rr_type) {
         case CHANX:
@@ -2757,16 +2745,15 @@ static int draw_check_rr_node_hit(float click_x, float click_y) {
     const auto& rr_graph = device_ctx.rr_graph;
 
     for (size_t inode = 0; inode < device_ctx.rr_nodes.size(); inode++) {
-        RRNodeId rr_node = RRNodeId(inode);
-        switch (rr_graph.node_type(rr_node)) {
+        switch (rr_graph.node_type(RRNodeId(inode))) {
             case IPIN:
             case OPIN: {
-                int i = rr_graph.node_xlow(rr_node);
-                int j = rr_graph.node_ylow(rr_node);
+                int i = device_ctx.rr_nodes[inode].xlow();
+                int j = device_ctx.rr_nodes[inode].ylow();
                 t_physical_tile_type_ptr type = device_ctx.grid[i][j].type;
                 int width_offset = device_ctx.grid[i][j].width_offset;
                 int height_offset = device_ctx.grid[i][j].height_offset;
-                int ipin = rr_graph.node_pin_num(rr_node);
+                int ipin = device_ctx.rr_nodes[inode].ptc_num();
                 float xcen, ycen;
                 for (const e_side& iside : SIDES) {
                     // If pin exists on this side of the block, then get pin coordinates
@@ -3142,11 +3129,10 @@ static void draw_pin_to_chan_edge(int pin_node, int chan_node, ezgl::renderer* g
     auto& device_ctx = g_vpr_ctx.device();
     const auto& rr_graph = device_ctx.rr_graph;
 
-    //const t_rr_node& pin_rr = device_ctx.rr_nodes[pin_node];
-    auto pin_rr = RRNodeId(pin_node);
-    auto chan_rr = RRNodeId(chan_node);
+    const t_rr_node& pin_rr = device_ctx.rr_nodes[pin_node];
+    const t_rr_node& chan_rr = device_ctx.rr_nodes[chan_node];
 
-    const t_grid_tile& grid_tile = device_ctx.grid[rr_graph.node_xlow(pin_rr)][rr_graph.node_ylow(pin_rr)];
+    const t_grid_tile& grid_tile = device_ctx.grid[pin_rr.xlow()][pin_rr.ylow()];
     t_physical_tile_type_ptr grid_type = grid_tile.type;
 
     float x1 = 0, y1 = 0;
@@ -3188,8 +3174,8 @@ static void draw_pin_to_chan_edge(int pin_node, int chan_node, ezgl::renderer* g
      */
     std::vector<e_side> pin_candidate_sides;
     for (const e_side& pin_candidate_side : SIDES) {
-        if ((rr_graph.is_node_on_specific_side(pin_rr, pin_candidate_side))
-            && (grid_type->pinloc[grid_tile.width_offset][grid_tile.height_offset][pin_candidate_side][rr_graph.node_pin_num(pin_rr)])) {
+        if ((pin_rr.is_node_on_specific_side(pin_candidate_side))
+            && (grid_type->pinloc[grid_tile.width_offset][grid_tile.height_offset][pin_candidate_side][pin_rr.pin_num()])) {
             pin_candidate_sides.push_back(pin_candidate_side);
         }
     }
@@ -3202,13 +3188,13 @@ static void draw_pin_to_chan_edge(int pin_node, int chan_node, ezgl::renderer* g
         pin_side = pin_candidate_sides[0];
     } else {
         VTR_ASSERT(1 < pin_candidate_sides.size());
-        if (CHANX == channel_type && rr_graph.node_ylow(pin_rr) <= rr_graph.node_ylow(chan_rr)) {
+        if (CHANX == channel_type && pin_rr.ylow() <= chan_rr.ylow()) {
             pin_side = TOP;
-        } else if (CHANX == channel_type && rr_graph.node_ylow(pin_rr) - 1 >= rr_graph.node_ylow(chan_rr)) {
+        } else if (CHANX == channel_type && pin_rr.ylow() - 1 >= chan_rr.ylow()) {
             pin_side = BOTTOM;
-        } else if (CHANY == channel_type && rr_graph.node_xlow(pin_rr) <= rr_graph.node_xlow(chan_rr)) {
+        } else if (CHANY == channel_type && pin_rr.xlow() <= chan_rr.xlow()) {
             pin_side = RIGHT;
-        } else if (CHANY == channel_type && rr_graph.node_xlow(pin_rr) - 1 >= rr_graph.node_xlow(chan_rr)) {
+        } else if (CHANY == channel_type && pin_rr.xlow() - 1 >= chan_rr.xlow()) {
             pin_side = LEFT;
         }
         /* The inferred side must be in the list of sides of the pin rr_node!!! */
@@ -3261,7 +3247,7 @@ static void draw_pin_to_chan_edge(int pin_node, int chan_node, ezgl::renderer* g
             y1 += draw_pin_offset;
             y2 = chan_bbox.bottom();
             x2 = x1;
-            if (is_opin(rr_graph.node_pin_num(pin_rr), grid_type)) {
+            if (is_opin(pin_rr.pin_num(), grid_type)) {
                 if (chan_rr_direction == Direction::INC) {
                     x2 = chan_bbox.left();
                 } else if (chan_rr_direction == Direction::DEC) {
@@ -3274,7 +3260,7 @@ static void draw_pin_to_chan_edge(int pin_node, int chan_node, ezgl::renderer* g
             x1 += draw_pin_offset;
             x2 = chan_bbox.left();
             y2 = y1;
-            if (is_opin(rr_graph.node_pin_num(pin_rr), grid_type)) {
+            if (is_opin(pin_rr.pin_num(), grid_type)) {
                 if (chan_rr_direction == Direction::INC) {
                     y2 = chan_bbox.bottom();
                 } else if (chan_rr_direction == Direction::DEC) {
@@ -3291,7 +3277,7 @@ static void draw_pin_to_chan_edge(int pin_node, int chan_node, ezgl::renderer* g
     g->draw_line({x1, y1}, {x2, y2});
 
     //don't draw the ex, or triangle unless zoomed in really far
-    if (chan_rr_direction == Direction::BIDIR || !is_opin(rr_graph.node_pin_num(pin_rr), grid_type)) {
+    if (chan_rr_direction == Direction::BIDIR || !is_opin(pin_rr.pin_num(), grid_type)) {
         draw_x(x2, y2, 0.7 * draw_coords->pin_size, g);
     } else {
         float xend = x2 + (x1 - x2) / 10.;
@@ -3315,7 +3301,7 @@ static void draw_pin_to_pin(int opin_node, int ipin_node, ezgl::renderer* g) {
     float x1 = 0, y1 = 0;
     std::vector<e_side> opin_candidate_sides;
     for (const e_side& opin_candidate_side : SIDES) {
-        if (rr_graph.is_node_on_specific_side(RRNodeId(opin_node), opin_candidate_side)) {
+        if (device_ctx.rr_nodes[opin_node].is_node_on_specific_side(opin_candidate_side)) {
             opin_candidate_sides.push_back(opin_candidate_side);
         }
     }
@@ -3325,7 +3311,7 @@ static void draw_pin_to_pin(int opin_node, int ipin_node, ezgl::renderer* g) {
     float x2 = 0, y2 = 0;
     std::vector<e_side> ipin_candidate_sides;
     for (const e_side& ipin_candidate_side : SIDES) {
-        if (rr_graph.is_node_on_specific_side(RRNodeId(ipin_node), ipin_candidate_side)) {
+        if (device_ctx.rr_nodes[ipin_node].is_node_on_specific_side(ipin_candidate_side)) {
             ipin_candidate_sides.push_back(ipin_candidate_side);
         }
     }
@@ -3341,12 +3327,12 @@ static void draw_pin_to_pin(int opin_node, int ipin_node, ezgl::renderer* g) {
 
 static void draw_pin_to_sink(int ipin_node, int sink_node, ezgl::renderer* g) {
     auto& device_ctx = g_vpr_ctx.device();
-    const auto& rr_graph = device_ctx.rr_graph;
 
     float x1 = 0, y1 = 0;
     /* Draw the line for each ipin on different sides */
     for (const e_side& pin_side : SIDES) {
-        if (!rr_graph.is_node_on_specific_side(RRNodeId(ipin_node), pin_side)) {
+        if (!device_ctx.rr_nodes[ipin_node].is_node_on_specific_side(
+                pin_side)) {
             continue;
         }
 
@@ -3365,14 +3351,14 @@ static void draw_pin_to_sink(int ipin_node, int sink_node, ezgl::renderer* g) {
 
 static void draw_source_to_pin(int source_node, int opin_node, ezgl::renderer* g) {
     auto& device_ctx = g_vpr_ctx.device();
-    const auto& rr_graph = device_ctx.rr_graph;
 
     float x1 = 0, y1 = 0;
     draw_get_rr_src_sink_coords(device_ctx.rr_nodes[source_node], &x1, &y1);
 
     /* Draw the line for each ipin on different sides */
     for (const e_side& pin_side : SIDES) {
-        if (!rr_graph.is_node_on_specific_side(RRNodeId(opin_node), pin_side)) {
+        if (!device_ctx.rr_nodes[opin_node].is_node_on_specific_side(
+                pin_side)) {
             continue;
         }
 
@@ -4223,12 +4209,11 @@ static void draw_rr_costs(ezgl::renderer* g, const std::vector<float>& rr_costs,
 
     for (int inode : nodes) {
         float cost = rr_costs[inode];
-        RRNodeId rr_node = RRNodeId(inode);
         if (std::isnan(cost)) continue;
 
         ezgl::color color = to_ezgl_color(cmap->color(cost));
 
-        switch (rr_graph.node_type(rr_node)) {
+        switch (rr_graph.node_type(RRNodeId(inode))) {
             case CHANX: //fallthrough
             case CHANY:
                 draw_rr_chan(inode, color, g);
