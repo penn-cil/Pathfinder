@@ -103,12 +103,21 @@ The modified code is under MIT license. The license of the original VTR code can
 ## Publication
 If you use this enhanced PathFinder in your research, please cite [our FPGA'22 paper][2]:
 ```
-  @inproceedings{zha2022revisiting,
-     title={Revisiting PathFinder Routing Algorithm},
-     author={Zha, Yue and Li, Jing},
-     booktitle={Proceedings of the 2022 ACM/SIGDA International Symposium on Field-Programmable Gate Arrays},
-     pages={51--60},
-     year={2022}
+  @inproceedings{10.1145/3490422.3502356,
+     author = {Zha, Yue and Li, Jing},
+     title = {Revisiting PathFinder Routing Algorithm},
+     year = {2022},
+     isbn = {9781450391498},
+     publisher = {Association for Computing Machinery},
+     address = {New York, NY, USA},
+     url = {https://doi.org/10.1145/3490422.3502356},
+     doi = {10.1145/3490422.3502356},
+     booktitle = {Proceedings of the 2022 ACM/SIGDA International Symposium on Field-Programmable Gate Arrays},
+     pages = {24–34},
+     numpages = {11},
+     keywords = {pathfinder, vtr 8, routing congestion, fpga routing algorithm},
+     location = {Virtual Event, USA},
+     series = {FPGA '22}
   }
 ```
-[2]: https://doi.org/10.1145/3490422.350235
+[2]: https://dl.acm.org/doi/abs/10.1145/3490422.3502356
